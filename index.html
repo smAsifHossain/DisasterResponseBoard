@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DisasterResponseBoard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Command filters">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <div>
+            <h1>DisasterResponseBoard</h1>
+            <p>Explainable disaster intelligence</p>
+          </div>
+        </div>
+
+        <section class="control-block">
+          <div class="section-title">Scenario</div>
+          <div class="segmented" role="tablist" aria-label="Scenario selector">
+            <button class="active" data-scenario="flood" type="button">Flood</button>
+            <button data-scenario="wildfire" type="button">Wildfire</button>
+            <button data-scenario="tornado" type="button">Tornado</button>
+          </div>
+        </section>
+
+        <section class="control-block">
+          <div class="section-title">Filters</div>
+          <label class="field-label" for="searchInput">Search reports</label>
+          <input id="searchInput" class="text-input" type="search" placeholder="shelter, bridge, medical">
+
+          <label class="field-label" for="statusFilter">Status</label>
+          <select id="statusFilter" class="select-input">
+            <option value="all">All open items</option>
+            <option value="unverified">Needs verification</option>
+            <option value="verified">Verified only</option>
+            <option value="critical">Critical only</option>
+          </select>
+
+          <label class="field-label" for="minScore">Minimum priority score</label>
+          <input id="minScore" class="range-input" type="range" min="0" max="100" value="0">
+          <div class="range-readout"><span id="minScoreValue">0</span> and above</div>
+        </section>
+
+        <section class="control-block">
+          <div class="section-title">Field Intake</div>
+          <label class="field-label" for="reportText">User field report</label>
+          <textarea id="reportText" class="report-box" rows="6" placeholder="Add a local observation from your team. This is marked as user-entered, not official public data."></textarea>
+          <div class="intake-grid">
+            <select id="reportType" class="select-input" aria-label="Report type">
+              <option>Rescue</option>
+              <option>Medical</option>
+              <option>Road</option>
+              <option>Power</option>
+              <option>Shelter</option>
+              <option>Fire</option>
+            </select>
+            <select id="reportSeverity" class="select-input" aria-label="Report severity">
+              <option value="5">Critical</option>
+              <option value="4">High</option>
+              <option value="3">Moderate</option>
+              <option value="2">Low</option>
+            </select>
+          </div>
+          <button id="addReportBtn" class="primary-btn" type="button">Add to Board</button>
+        </section>
+
+        <section class="control-block">
+          <div class="section-title">Live Operations</div>
+          <label class="toggle-row">
+            <input id="realtimeToggle" type="checkbox">
+            <span>Auto-refresh live feeds</span>
+          </label>
+          <div class="live-note" id="liveStatus">Live feeds are loading.</div>
+          <button id="liveWeatherBtn" class="secondary-btn" type="button">Refresh Live Feeds</button>
+        </section>
+
+        <section class="control-block compact">
+          <div class="section-title">Trust Model</div>
+          <div class="rule-row"><span>Severity</span><b>35%</b></div>
+          <div class="rule-row"><span>Vulnerability</span><b>25%</b></div>
+          <div class="rule-row"><span>Resource gap</span><b>20%</b></div>
+          <div class="rule-row"><span>Recency</span><b>12%</b></div>
+          <div class="rule-row"><span>Confidence</span><b>8%</b></div>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Incident command dashboard</p>
+            <h2 id="scenarioTitle">Urban Flash Flood Response</h2>
+          </div>
+          <div class="topbar-actions">
+            <button id="resetBtn" class="ghost-btn" type="button" title="Clear user-entered reports and reload live feeds">Reset</button>
+            <button id="snapshotBtn" class="dark-btn" type="button">Export Snapshot</button>
+          </div>
+        </header>
+
+        <section class="metrics-grid" aria-label="Operational summary">
+          <article class="metric">
+            <span>Open Incidents</span>
+            <strong id="metricOpen">0</strong>
+            <small id="metricCritical">0 critical</small>
+          </article>
+          <article class="metric">
+            <span>Affected Areas</span>
+            <strong id="metricPeople">0</strong>
+            <small>from live feeds</small>
+          </article>
+          <article class="metric">
+            <span>Official Sources</span>
+            <strong id="metricTeams">0</strong>
+            <small id="metricTeamLoad">connected feeds</small>
+          </article>
+          <article class="metric">
+            <span>Feed Records</span>
+            <strong id="metricCapacity">0</strong>
+            <small id="metricBeds">live public items</small>
+          </article>
+          <article class="metric">
+            <span>Live Status</span>
+            <strong id="metricLive">Paused</strong>
+            <small id="metricUpdated">loading</small>
+          </article>
+        </section>
+
+        <section class="main-grid">
+          <article class="map-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Live Priority Map</h3>
+                <p id="mapSubtitle">Pins are ranked by explainable priority score.</p>
+              </div>
+              <div class="legend">
+                <span><i class="legend-dot critical"></i>Critical</span>
+                <span><i class="legend-dot high"></i>High</span>
+                <span><i class="legend-dot moderate"></i>Moderate</span>
+                <span><i class="legend-line"></i>Closed road</span>
+              </div>
+            </div>
+            <div class="map-wrap">
+              <div id="realMap" class="real-map" role="img" aria-label="Interactive operational map"></div>
+              <div id="mapFallback" class="map-fallback" hidden>
+                Real map tiles need an internet connection. The incident list and scoring still work offline.
+              </div>
+            </div>
+          </article>
+
+          <article class="priority-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Top Response Priorities</h3>
+              </div>
+            </div>
+            <div id="priorityList" class="priority-list"></div>
+          </article>
+        </section>
+
+        <section class="lower-grid">
+          <article class="resource-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Live Data Sources</h3>
+                <p>Authentic public feeds currently powering this view.</p>
+              </div>
+            </div>
+            <div id="resourceList" class="resource-list"></div>
+            <div id="resourceInsights" class="resource-insights" aria-label="Resource readiness summary"></div>
+          </article>
+
+          <article class="evidence-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Incident Evidence</h3>
+                <p>Every recommendation stays auditable.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Incident</th>
+                    <th>Type</th>
+                    <th>Score</th>
+                    <th>Confidence</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="evidenceRows"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <footer class="site-credit">
+          Developed by
+          <a href="https://www.linkedin.com/in/smasifhossain/" target="_blank" rel="noopener noreferrer">S M Asif Hossain</a>
+        </footer>
+      </main>
+    </div>
+
+    <dialog id="incidentDialog" class="incident-dialog">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Incident detail</p>
+          <h3 id="dialogTitle">Incident</h3>
+        </div>
+        <button id="closeDialogBtn" class="icon-btn" type="button" aria-label="Close dialog">x</button>
+      </div>
+      <div id="dialogBody" class="dialog-body"></div>
+    </dialog>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
