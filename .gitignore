@@ -1,0 +1,6 @@
+# Generated verification screenshots
+responseboard-*.png
+
+# Local editor/system noise
+.DS_Store
+Thumbs.db
